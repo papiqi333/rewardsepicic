@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Epic Rewards — Claim In-Game Currency</title>
+<style>
+  :root{
+    --accent:#4caf50;
+    --bg:#0f0f0f;
+    --card:rgba(255,255,255,0.03);
+    --glass:rgba(0,0,0,0.6)
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:Arial,Helvetica,sans-serif;
+    background:#0f0f0f url('images/background.jpg') center/cover fixed no-repeat;
+    color:#eee;
+  }
+  header{
+    padding:20px 10px;
+    text-align:center;
+  }
+  h1{
+    margin:0;
+    font-size:2.4rem;
+    letter-spacing:1px;
+    text-shadow:0 2px 8px rgba(0,255,0,0.06);
+  }
+  .users-online{
+    position:fixed;
+    top:12px;
+    right:12px;
+    font-size:0.85rem;
+    color:var(--accent);
+    background:var(--glass);
+    padding:6px 10px;
+    border-radius:10px;
+    z-index:1000;
+  }
+  .container{
+    max-width:980px;
+    margin:22px auto;
+    padding:0 12px;
+  }
+  .games-grid{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:12px;
+  }
+  .game-card{
+    background:var(--card);
+    padding:10px;
+    border-radius:10px;
+    text-align:center;
+    cursor:pointer;
+    transition:transform .15s ease,box-shadow .15s;
+    position:relative;
+  }
+  .game-card:hover{
+    transform:translateY(-6px);
+    box-shadow:0 8px 24px rgba(0,0,0,0.5);
+  }
+  .game-logo{
+    width:72px;
+    height:72px;
+    object-fit:contain;
+    margin-bottom:8px;
+  }
+  .game-name{
+    font-size:0.95rem;
+  }
+  .reward-tag{
+    position:absolute;
+    top:8px;
+    right:8px;
+    background:var(--accent);
+    color:#000;
+    padding:4px 7px;
+    border-radius:6px;
+    font-weight:700;
+    font-size:0.75rem;
+  }
+  .centered{
+    max-width:560px;
+    margin:18px auto;
+    background:var(--glass);
+    padding:18px;
+    border-radius:12px;
+  }
+  label,select,input,button{
+    width:100%;
+    display:block;
+    margin:10px 0;
+    padding:10px;
+    border-radius:8px;
+    border:none;
+    font-size:1rem;
+  }
+  input{
+    background:#111;
+    color:#eee;
+    border:2px solid var(--accent);
+  }
+  #verifyBtn{
+    border:3px solid var(--accent);
+    color:var(--accent);
+    text-align:center;
+    cursor:pointer;
+    font-weight:800;
+    user-select:none;
+  }
+  #verifyBtn.clicked{
+    background:var(--accent);
+    color:#000;
+  }
+  #loadingBar{
+    width:100%;
+    background:#222;
+    border-radius:12px;
+    overflow:hidden;
+  }
+  #loadingFill{
+    height:20px;
+    width:0;
+    background:var(--accent);
+    transition:width 1s ease;
+  }
+  .hidden{
+    display:none;
+  }
+  footer{
+    color:#9b9b9b;
+    text-align:center;
+    padding:18px 0;
+  }
+  /* popup message style */
+  .popup-msg{
+    position:fixed;
+    bottom:12px;
+    left:50%;
+    transform:translateX(-50%);
+    background:var(--accent);
+    color:#000;
+    padding:8px 16px;
+    border-radius:8px;
+    font-weight:700;
+    opacity:0.9;
+    user-select:none;
+    pointer-events:none;
+    animation:popupfade 3s forwards;
+    z-index:2000;
+  }
+  @keyframes popupfade{
+    0%{opacity:0;transform:translateX(-50%) translateY(20px);}
+    10%,90%{opacity:0.9;transform:translateX(-50%) translateY(0);}
+    100%{opacity:0;transform:translateX(-50%) translateY(-20px);}
+  }
+</style>
+</head>
+<body>
+<header><h1>Epic Rewards — Claim In-Game Currency</h1></header>
+<div class="users-online" id="usersOnline">Users online: 1234</div>
+<main class="container">
+  <div class="games-grid" id="gamesGrid"></div>
+
+  <div id="formSection" class="centered hidden">
+    <h2>Enter your details</h2>
+    <label>Username / ID</label>
+    <input id="username" placeholder="Enter game username" />
+    <div id="verifyBtn">Verify your human</div>
+    <label>Device</label>
+    <select id="device"><option>PC</option><option>iOS</option><option>Android</option></select>
+    <button id="toRewards">Next step</button>
+  </div>
+
+  <div id="rewardSection" class="centered hidden">
+    <h2 id="rewardTitle">How much reward do you want?</h2>
+    <div id="rewardSelectors"></div>
+    <button id="startBtn">Start</button>
+  </div>
+
+  <div id="loadingSection" class="centered hidden">
+    <h2>Processing your reward...</h2>
+    <div id="loadingBar"><div id="loadingFill"></div></div>
+    <div id="loadingMsg" style="margin-top:12px;color:#cfcfcf"></div>
+  </div>
+
+  <div id="verifyOffer" class="centered hidden">
+    <h2>Verification Required</h2>
+    <p>Complete a quick task to receive your reward.</p>
+    <button id="openOffers">Show offers</button>
+  </div>
+</main>
+<footer>Epic Rewards — For demo purposes</footer>
+
+<script>
+const games = [
+  {name:'DLS', logo:'images/DLS.png', rewards:{Gems:[1000,5000,100000,500000,1000000],Coins:[1000,5000,100000,500000,1000000]}},
+  {name:'Fortnite', logo:'images/Fortnite.png', rewards:{'V-Bucks':[1000,5000,100000,500000,1000000]}},
+  {name:'PUBG', logo:'images/PUBG.png', rewards:{UC:[1000,5000,100000,500000,1000000]}},
+  {name:'Call of Duty', logo:'images/CallOfDuty.png', rewards:{Credits:[1000,5000,100000,500000,1000000]}},
+  {name:'Minecraft', logo:'images/Minecraft.png', rewards:{Gems:[1000,5000,100000,500000,1000000]}},
+  {name:'Among Us', logo:'images/AmongUs.png', rewards:{Coins:[1000,5000,100000,500000,1000000]}},
+  {name:'Roblox', logo:'images/Roblox.png', rewards:{Robux:[1000,5000,100000,500000,1000000]}},
+  {name:'Apex Legends', logo:'images/ApexLegends.png', rewards:{Coins:[1000,5000,100000,500000,1000000]}},
+  {name:'GTA V', logo:'images/GTAV.png', rewards:{Cash:[1000,5000,100000,500000,1000000]}},
+  {name:'League of Legends', logo:'images/LeagueOfLegends.png', rewards:{RP:[1000,5000,100000,500000,1000000]}},
+  {name:'CS:GO', logo:'images/CSGO.png', rewards:{Coins:[1000,5000,100000,500000,1000000]}},
+  {name:'Valorant', logo:'images/Valorant.png', rewards:{VP:[1000,5000,100000,500000,1000000]}},
+  {name:'Rocket League', logo:'images/RocketLeague.png', rewards:{Credits:[1000,5000,100000,500000,1000000]}},
+  {name:'The Sims 4', logo:'images/TheSims4.png', rewards:{SimCash:[1000,5000,100000,500000,1000000]}},
+  {name:'Fall Guys', logo:'images/FallGuys.png', rewards:{Crowns:[1000,5000,100000,500000,1000000]}},
+  {name:'Animal Crossing', logo:'images/AnimalCrossing.png', rewards:{Bells:[1000,5000,100000,500000,1000000]}},
+  {name:'Overwatch', logo:'images/Overwatch.png', rewards:{Credits:[1000,5000,100000,500000,1000000]}},
+  {name:'Valor', logo:'images/Valor.png', rewards:{Coins:[1000,5000,100000,500000,1000000]}},
+  {name:'Cyberpunk 2077', logo:'images/Cyberpunk2077.png', rewards:{Eddies:[1000,5000,100000,500000,1000000]}},
+  {name:'Among Trees', logo:'images/AmongTrees.png', rewards:{Coins:[1000,5000,100000,500000,1000000]}},
+];const fakeUsers = [1289,2084,3497,5793,6841,7250,8119,9000,8700,7921];
+let uidx = 0;
+const usersEl = document.getElementById('usersOnline');
+function tickUsers(){
+  usersEl.textContent = 'Users online: ' + fakeUsers[uidx];
+  uidx = (uidx + 1) % fakeUsers.length;
+}
+tickUsers();
+setInterval(tickUsers, 15000);
+
+const grid = document.getElementById('gamesGrid');
+games.forEach(g=>{
+  const card = document.createElement('div');
+  card.className = 'game-card';
+  card.innerHTML = `<div style="position:relative"><img class="game-logo" src="${g.logo}" alt="${g.name}"><div class="reward-tag">REWARD</div></div><div class="game-name">${g.name}</div>`;
+  card.addEventListener('click', ()=>{ openFormFor(g); });
+  grid.appendChild(card);
+});
+
+const formSection = document.getElementById('formSection');
+const rewardSection = document.getElementById('rewardSection');
+const loadingSection = document.getElementById('loadingSection');
+const verifyOffer = document.getElementById('verifyOffer');
+const usernameInput = document.getElementById('username');
+const verifyBtn = document.getElementById('verifyBtn');
+const toRewards = document.getElementById('toRewards');
+const rewardSelectors = document.getElementById('rewardSelectors');
+const rewardTitle = document.getElementById('rewardTitle');
+const startBtn = document.getElementById('startBtn');
+const loadingFill = document.getElementById('loadingFill');
+const loadingMsg = document.getElementById('loadingMsg');
+const openOffers = document.getElementById('openOffers');
+
+let chosenGame = null;
+let verified = false;
+
+function openFormFor(game){
+  chosenGame = game;
+  grid.classList.add('hidden');
+  formSection.classList.remove('hidden');
+  rewardSelectors.innerHTML = '';
+  rewardTitle.textContent = 'How much ' + Object.keys(game.rewards).join(' & ') + ' do you want?';
+  usernameInput.value='';
+  verified=false;
+  verifyBtn.classList.remove('clicked');
+  verifyBtn.textContent='Verify your human';
+}
+
+verifyBtn.addEventListener('click', ()=>{
+  if(!verified){
+    verified=true;
+    verifyBtn.classList.add('clicked');
+    verifyBtn.textContent='Thanks for your verifying';
+  }
+});
+
+toRewards.addEventListener('click', ()=>{
+  if(!usernameInput.value.trim()){
+    alert('Please enter your username');
+    return;
+  }
+  if(!verified){
+    alert('Please verify you are human');
+    return;
+  }
+  rewardSelectors.innerHTML='';
+  Object.keys(chosenGame.rewards).forEach(type=>{
+    const lbl = document.createElement('label');
+    lbl.textContent = 'Select ' + type;
+    const sel = document.createElement('select');
+    chosenGame.rewards[type].forEach(v=>{
+      const op = document.createElement('option');
+      op.value = v;
+      op.textContent = v.toLocaleString();
+      sel.appendChild(op);
+    });
+    rewardSelectors.appendChild(lbl);
+    rewardSelectors.appendChild(sel);
+  });
+  formSection.classList.add('hidden');
+  rewardSection.classList.remove('hidden');
+});
+
+startBtn.addEventListener('click', ()=>{
+  rewardSection.classList.add('hidden');
+  loadingSection.classList.remove('hidden');
+  const steps = ['Your account is okay','Your device is selected','Your reward is sent'];
+  let p=0, si=0;
+  loadingMsg.textContent=steps[0];
+  const iv = setInterval(()=>{
+    p += 34;
+    if(p>100) p=100;
+    loadingFill.style.width = p + '%';
+    if(p>=100){
+      clearInterval(iv);
+      loadingMsg.textContent='Complete the verification to receive your reward';
+      loadingSection.classList.add('hidden');
+      verifyOffer.classList.remove('hidden');
+    } else {
+      si = Math.min(2, si+1);
+      loadingMsg.textContent = steps[si];
+    }
+  }, 1500);
+});
+
+openOffers.addEventListener('click', ()=>{
+  window.open('https://www.adcombo.com','_blank');
+});
+
+// popup messages
+const popMessages = ['Ben won 2000 V-Bucks!','Anna got 1500 Coins!','John won 5000 Points!','Sara got 1000 Gems!','Mike won 3000 Credits!'];
+function showPop(){
+  const m = popMessages[Math.floor(Math.random()*popMessages.length)];
+  const el = document.createElement('div');
+  el.className = 'popup-msg';
+  el.textContent = m;
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),3500);
+}
+setInterval(showPop, 5000);
+</script>
+</body>
+</html>
